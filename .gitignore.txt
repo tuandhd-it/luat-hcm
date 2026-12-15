@@ -1,0 +1,5 @@
+*.csv
+*.xlsx
+.DS_Store
+Thumbs.db
+PLAN.md
