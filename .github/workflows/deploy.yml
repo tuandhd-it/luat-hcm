@@ -1,0 +1,82 @@
+name: Deploy Ngành Luật HCM to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate JavaScript syntax
+        run: |
+          node --check data.js
+          node --check app.js
+          node --check tet-fx.js
+
+      - name: Build static site under /luat/hcm/
+        run: |
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          mkdir -p dist/luat/hcm
+          cp index.html styles.css data.js app.js tet-fx.js dist/luat/hcm/
+
+          # Tự động gắn ?v=<commit> để trình duyệt luôn tải link Zalo / data.js mới nhất
+          sed -i "s|\./styles\.css|./styles.css?v=${SHORT_SHA}|g" dist/luat/hcm/index.html
+          sed -i "s|\./data\.js|./data.js?v=${SHORT_SHA}|g" dist/luat/hcm/index.html
+          sed -i "s|\./app\.js|./app.js?v=${SHORT_SHA}|g" dist/luat/hcm/index.html
+          sed -i "s|\./tet-fx\.js|./tet-fx.js?v=${SHORT_SHA}|g" dist/luat/hcm/index.html
+
+          # Chuyển hướng trang gốc về /luat/hcm/
+          cat <<'EOF' > dist/index.html
+          <!DOCTYPE html>
+          <html lang="vi">
+          <head>
+            <meta charset="utf-8">
+            <meta http-equiv="refresh" content="0; url=./luat/hcm/">
+            <title>Chuyển hướng – Ngành Luật TP. Hồ Chí Minh</title>
+            <script>location.replace("./luat/hcm/");</script>
+          </head>
+          <body>
+            <p>Đang chuyển tới <a href="./luat/hcm/">Ngành Luật TP. Hồ Chí Minh</a>…</p>
+          </body>
+          </html>
+          EOF
+
+          touch dist/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
